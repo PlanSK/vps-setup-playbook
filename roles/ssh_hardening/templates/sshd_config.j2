@@ -16,6 +16,10 @@ PermitEmptyPasswords no
 MaxAuthTries 3
 MaxSessions 5
 LoginGraceTime 30
+
+PerSourcePenalties {{ sshd_per_source_penalties | regex_replace('\s+', ' ') | trim }}
+PerSourceNetBlockSize {{ sshd_per_source_netblock_size }}
+
 ClientAliveInterval 300
 ClientAliveCountMax 2
 
