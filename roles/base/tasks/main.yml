@@ -1,9 +1,58 @@
 ---
+- name: Find root disk device for GRUB
+  ansible.builtin.shell: |
+    set -o pipefail
+    lsblk -no PKNAME "$(findmnt -n -o SOURCE /)" | head -n1
+  args:
+    executable: /bin/bash
+  register: root_disk
+  changed_when: false
+  when: grub_install_devices | length == 0
+
+- name: Set automatic GRUB install device
+  ansible.builtin.set_fact:
+    grub_effective_install_devices:
+      - "/dev/{{ root_disk.stdout }}"
+  when:
+    - grub_install_devices | length == 0
+    - root_disk.stdout | length > 0
+
+- name: Set custom GRUB install devices
+  ansible.builtin.set_fact:
+    grub_effective_install_devices: "{{ grub_install_devices }}"
+  when: grub_install_devices | length > 0
+
+- name: Preseed grub-pc install_devices
+  ansible.builtin.debconf:
+    name: grub-pc
+    question: grub-pc/install_devices
+    value: "{{ grub_effective_install_devices | join(',') }}"
+    vtype: multiselect
+  when: grub_effective_install_devices | default([]) | length > 0
+
+- name: Preseed grub-pc install_devices_disks_changed
+  ansible.builtin.debconf:
+    name: grub-pc
+    question: grub-pc/install_devices_disks_changed
+    value: "{{ grub_effective_install_devices | join(',') }}"
+    vtype: multiselect
+  when: grub_effective_install_devices | default([]) | length > 0
+
+- name: Fix interrupted dpkg configuration
+  ansible.builtin.command:
+    cmd: dpkg --configure -a
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+  changed_when: false
+
 - name: Update apt cache and upgrade packages
   ansible.builtin.apt:
     update_cache: yes
     upgrade: dist
     cache_valid_time: 3600
+    dpkg_options: 'force-confold,force-confdef'
+  environment:
+    DEBIAN_FRONTEND: noninteractive
 
 - name: Install base utilities
   ansible.builtin.apt:
