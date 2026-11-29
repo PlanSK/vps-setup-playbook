@@ -64,6 +64,8 @@
       - mc
       - rsync
       - acl
+      - tcpdump
+      - jq
     state: present
 
 - name: Create swap file
