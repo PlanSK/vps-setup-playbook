@@ -155,6 +155,13 @@
     - swap_size_gb | int > 0
     - "'/swapfile' not in active_swaps.stdout_lines"
 
+- name: Check BBR kernel support
+  ansible.builtin.command:
+    cmd: sysctl -n net.ipv4.tcp_available_congestion_control
+  register: bbr_available
+  changed_when: false
+  failed_when: false
+
 - name: Configure BBR sysctl
   ansible.builtin.copy:
     dest: /etc/sysctl.d/99-bbr.conf
@@ -165,10 +172,19 @@
     group: root
     mode: '0644'
   register: bbr_config
+  when: "'bbr' in bbr_available.stdout.split()"
+
+- name: Remove BBR sysctl config when unsupported
+  ansible.builtin.file:
+    path: /etc/sysctl.d/99-bbr.conf
+    state: absent
+  when: "'bbr' not in bbr_available.stdout.split()"
+  register: bbr_config_removed
 
 - name: Reload sysctl if BBR config changed
   ansible.builtin.command: sysctl --system
-  when: bbr_config.changed
+  when:
+    - (bbr_config.changed | default(false)) or (bbr_config_removed.changed | default(false))
 
 - name: Manage /etc/hosts block
   ansible.builtin.blockinfile:
