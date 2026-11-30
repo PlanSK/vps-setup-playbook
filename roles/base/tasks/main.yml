@@ -142,11 +142,18 @@
     state: present
   when: swap_size_gb | int > 0
 
+- name: Check active swap devices
+  ansible.builtin.command:
+    cmd: swapon --noheadings --raw --show=NAME
+  register: active_swaps
+  changed_when: false
+  when: swap_size_gb | int > 0
+
 - name: Enable swap now
   ansible.builtin.command: swapon /swapfile
   when:
     - swap_size_gb | int > 0
-    - ansible_facts['swaptotal_mb'] | int == 0
+    - "'/swapfile' not in active_swaps.stdout_lines"
 
 - name: Configure BBR sysctl
   ansible.builtin.copy:
