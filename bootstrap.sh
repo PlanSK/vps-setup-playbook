@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
+umask 077
 
 RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; NC='\033[0m'
 info()  { echo -e "${GREEN}[INFO]${NC} $*"; }
@@ -32,6 +33,7 @@ ansible-galaxy collection install -r requirements.yml
 # 1. Ansible-vault password
 # ---------------------------------------------------------------
 if [[ -f "$VAULT_PASS_FILE" ]]; then
+    chmod 600 "$VAULT_PASS_FILE"
     warn ".vault_pass already exists, using it."
 else
     while true; do
@@ -57,6 +59,8 @@ if [[ -f "$VAULT_YML" ]]; then
     read -rp "Admin username [admin]: " ADMIN_USER
     ADMIN_USER="${ADMIN_USER:-admin}"
 else
+    command -v openssl >/dev/null 2>&1 || error "openssl not found."
+
     read -rp "Admin username [admin]: " ADMIN_USER
     ADMIN_USER="${ADMIN_USER:-admin}"
 
@@ -67,11 +71,12 @@ else
         warn "Passwords do not match, try again."
     done
 
-    ADMIN_HASH=$(ansible localhost -i localhost, -c local -m ansible.builtin.debug \
-        -a "msg={{ '$ADMIN_PASS' | password_hash('sha512') }}" \
-        | grep -o '\$6\$[^"]*' | head -n1)
+    ADMIN_HASH=$(printf '%s' "$ADMIN_PASS" | openssl passwd -6 -stdin) \
+        || error "Failed to generate password hash."
 
-    [[ -n "$ADMIN_HASH" ]] || error "Failed to generate password hash."
+    unset ADMIN_PASS ADMIN_PASS2
+
+    [[ "$ADMIN_HASH" == '$6$'* ]] || error "Failed to generate password hash."
 
     sed "s|vault_admin_password_hash:.*|vault_admin_password_hash: \"$ADMIN_HASH\"|" \
         "$VAULT_EXAMPLE" > "$VAULT_YML"
