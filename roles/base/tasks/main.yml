@@ -1,26 +1,58 @@
 ---
-- name: Find root disk device for GRUB
+- name: Detect UEFI boot mode
+  ansible.builtin.stat:
+    path: /sys/firmware/efi
+  register: grub_uefi
+  changed_when: false
+
+- name: Check whether grub-pc is installed
+  ansible.builtin.command:
+    cmd: "dpkg-query -W -f=${db:Status-Status} grub-pc"
+  register: grub_pc_status
+  changed_when: false
+  failed_when: false
+
+- name: Determine whether GRUB-PC configuration is required
+  ansible.builtin.set_fact:
+    grub_pc_required: >-
+      {{ not grub_uefi.stat.exists and
+         grub_pc_status.stdout | trim == 'installed' }}
+
+- name: Find physical disks for GRUB
   ansible.builtin.shell: |
     set -o pipefail
-    lsblk -no PKNAME "$(findmnt -n -o SOURCE /)" | head -n1
+    root_device="$(findmnt -n -o MAJ:MIN -T /)"
+    [[ -n "$root_device" ]] || exit 1
+
+    lsblk --inverse --noheadings --paths --output NAME,TYPE \
+      "/dev/block/${root_device}" |
+      awk '$2 == "disk" { print $1 }' |
+      sort -u
   args:
     executable: /bin/bash
-  register: root_disk
+  register: root_disks
   changed_when: false
-  when: grub_install_devices | length == 0
-
-- name: Set automatic GRUB install device
-  ansible.builtin.set_fact:
-    grub_effective_install_devices:
-      - "/dev/{{ root_disk.stdout }}"
   when:
+    - grub_pc_required
     - grub_install_devices | length == 0
-    - root_disk.stdout | length > 0
 
-- name: Set custom GRUB install devices
+- name: Validate automatic GRUB disk detection
+  ansible.builtin.assert:
+    that:
+      - root_disks.stdout_lines | length > 0
+    fail_msg: >-
+      Could not determine physical disks for GRUB.
+      Set grub_install_devices explicitly for this host.
+  when:
+    - grub_pc_required
+    - grub_install_devices | length == 0
+
+- name: Set effective GRUB install devices
   ansible.builtin.set_fact:
-    grub_effective_install_devices: "{{ grub_install_devices }}"
-  when: grub_install_devices | length > 0
+    grub_effective_install_devices: >-
+      {{ grub_install_devices if grub_install_devices | length > 0
+         else root_disks.stdout_lines }}
+  when: grub_pc_required
 
 - name: Preseed grub-pc install_devices
   ansible.builtin.debconf:
@@ -28,7 +60,9 @@
     question: grub-pc/install_devices
     value: "{{ grub_effective_install_devices | join(',') }}"
     vtype: multiselect
-  when: grub_effective_install_devices | default([]) | length > 0
+  when:
+    - grub_pc_required
+    - grub_effective_install_devices | default([]) | length > 0
 
 - name: Preseed grub-pc install_devices_disks_changed
   ansible.builtin.debconf:
@@ -36,7 +70,9 @@
     question: grub-pc/install_devices_disks_changed
     value: "{{ grub_effective_install_devices | join(',') }}"
     vtype: multiselect
-  when: grub_effective_install_devices | default([]) | length > 0
+  when:
+    - grub_pc_required
+    - grub_effective_install_devices | default([]) | length > 0
 
 - name: Fix interrupted dpkg configuration
   ansible.builtin.command:
