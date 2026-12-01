@@ -68,11 +68,14 @@
 
 - name: Read authorized_keys pub file
   ansible.builtin.set_fact:
-    yubikeys_list: "{{ lookup('ansible.builtin.file', role_path + '/files/authorized_keys.pub').splitlines() | select('match', '^ssh-|^sk-ssh-') | list }}"
+    admin_authorized_keys: >-
+      {{ lookup('ansible.builtin.file', role_path + '/files/authorized_keys.pub').splitlines()
+         | select('match', '^(ssh-|ecdsa-|sk-)')
+         | list }}
 
 - name: Add authorized keys
   ansible.builtin.authorized_key:
     user: "{{ admin_user }}"
     state: present
     key: "{{ item }}"
-  loop: "{{ yubikeys_list }}"
+  loop: "{{ admin_authorized_keys }}"

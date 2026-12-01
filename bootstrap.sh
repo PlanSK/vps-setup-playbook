@@ -49,6 +49,12 @@ fi
 
 export ANSIBLE_VAULT_PASSWORD_FILE="$VAULT_PASS_FILE"
 
+# Ask admin username if main.yml needs to be generated
+if [[ ! -f "$MAIN_YML" ]]; then
+    read -rp "Admin username [admin]: " ADMIN_USER
+    ADMIN_USER="${ADMIN_USER:-admin}"
+fi
+
 # ---------------------------------------------------------------
 # 2. vault.yml from example
 # ---------------------------------------------------------------
@@ -56,16 +62,11 @@ export ANSIBLE_VAULT_PASSWORD_FILE="$VAULT_PASS_FILE"
 
 if [[ -f "$VAULT_YML" ]]; then
     warn "$VAULT_YML already exists, skipping."
-    read -rp "Admin username [admin]: " ADMIN_USER
-    ADMIN_USER="${ADMIN_USER:-admin}"
 else
     command -v openssl >/dev/null 2>&1 || error "openssl not found."
 
-    read -rp "Admin username [admin]: " ADMIN_USER
-    ADMIN_USER="${ADMIN_USER:-admin}"
-
     while true; do
-        read -rsp "Enter password for user $ADMIN_USER: " ADMIN_PASS; echo
+        read -rsp "Enter password for admin account: " ADMIN_PASS; echo
         read -rsp "Repeat password: " ADMIN_PASS2; echo
         [[ "$ADMIN_PASS" == "$ADMIN_PASS2" ]] && break
         warn "Passwords do not match, try again."
