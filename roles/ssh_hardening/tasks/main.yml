@@ -5,12 +5,11 @@
   changed_when: false
   failed_when: false
 
-- name: Disable ssh.socket if active (Debian 13 socket activation)
+- name: Disable ssh.socket (Debian 13 socket activation)
   ansible.builtin.systemd:
     name: ssh.socket
     state: stopped
     enabled: false
-  when: ssh_socket_status.stdout == "active"
 
 - name: Ensure ssh.service is enabled and running
   ansible.builtin.systemd:
@@ -37,16 +36,6 @@
     path: "{{ item.path }}"
     state: absent
   loop: "{{ sshd_dropins.files }}"
-
-- name: Remove explicit KexAlgorithms, Ciphers, MACs to restore defaults (PQ)
-  ansible.builtin.lineinfile:
-    path: /etc/ssh/sshd_config
-    regexp: "^{{ item }} "
-    state: absent
-  loop:
-    - KexAlgorithms
-    - Ciphers
-    - MACs
 
 - name: Deploy hardened sshd_config
   ansible.builtin.template:
