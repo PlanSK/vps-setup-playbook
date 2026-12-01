@@ -4,7 +4,7 @@ Ansible playbook for initial configuration of a Debian 13 VPS.
 
 ## What is configured
 
-- `base` — package updates, swap, BBR, `/etc/hosts`
+- `base` — package updates, GRUB configuration, swap, BBR, `/etc/hosts`, disabling LLMNR when `systemd-resolved` is present
 - `journald` — persistent journal, 500 MB limit
 - `users` — admin user, zsh, Oh My Zsh, SSH authorized keys (including YubiKey)
 - `ssh_hardening` — configurable SSH port, key-only authentication, root login restrictions, clean `sshd_config.d`, default SSH cryptographic algorithms
@@ -87,11 +87,12 @@ The playbook is designed to be idempotent. Repeated runs should not reapply unch
 ├── bootstrap.sh
 ├── requirements.yml
 ├── inventories/production/
-│   ├── hosts.yml             (not in git)
+│   ├── hosts.yml
 │   └── group_vars/all/
-│       ├── main.yml          (not in git)
-│       └── vault.yml         (encrypted, not in git)
-├── playbooks/site.yml
+│       ├── main.yml
+│       └── vault.yml
+├── playbooks/
+│   └── site.yml
 └── roles/
     ├── base/
     ├── journald/
