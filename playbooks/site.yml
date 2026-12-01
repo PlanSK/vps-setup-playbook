@@ -4,11 +4,26 @@
   become: true
 
   roles:
-    - base
-    - journald
-    - users
-    - ssh_hardening
-    - firewall
-    - fail2ban
-    - unattended_upgrades
-    - docker
+    - role: base
+      tags: [base]
+
+    - role: journald
+      tags: [journald]
+
+    - role: users
+      tags: [users]
+
+    - role: ssh_hardening
+      tags: [ssh_hardening]
+
+    - role: firewall
+      tags: [firewall]
+
+    - role: fail2ban
+      tags: [fail2ban]
+
+    - role: unattended_upgrades
+      tags: [unattended_upgrades]
+
+    - role: docker
+      tags: [docker]
