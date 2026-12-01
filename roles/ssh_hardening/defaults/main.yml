@@ -1,5 +1,5 @@
 ---
-ssh_port: 2022
+ssh_port: 22
 
 sshd_per_source_penalties: >-
   authfail:5s
