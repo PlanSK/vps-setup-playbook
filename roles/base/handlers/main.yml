@@ -1,0 +1,7 @@
+---
+- name: Restart systemd-resolved
+  ansible.builtin.systemd:
+    name: systemd-resolved
+    state: restarted
+  when:
+    - ansible_facts.services['systemd-resolved.service'].state == 'running'

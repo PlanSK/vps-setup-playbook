@@ -193,3 +193,27 @@
       127.0.0.1 localhost.localdomain localhost
     marker: "# {mark} ANSIBLE MANAGED BLOCK"
 
+- name: Gather service facts
+  ansible.builtin.service_facts:
+
+- name: Ensure systemd-resolved config directory exists
+  ansible.builtin.file:
+    path: /etc/systemd/resolved.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+  when: "'systemd-resolved.service' in ansible_facts.services"
+
+- name: Disable LLMNR in systemd-resolved
+  ansible.builtin.copy:
+    dest: /etc/systemd/resolved.conf.d/99-disable-llmnr.conf
+    content: |
+      # Managed by Ansible
+      [Resolve]
+      LLMNR=no
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart systemd-resolved
+  when: "'systemd-resolved.service' in ansible_facts.services"
