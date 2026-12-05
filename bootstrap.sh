@@ -1,3 +1,4 @@
+
 #!/usr/bin/env bash
 set -euo pipefail
 umask 077
@@ -119,6 +120,7 @@ else
     declare -a VPS_HOSTS=()
     declare -a VPS_USERS=()
     declare -a VPS_AUTHS=()
+    declare -a VPS_GRUB_DEVICES=()
 
     echo
     info "Add VPS hosts. Leave name empty to finish."
@@ -147,10 +149,39 @@ else
             AUTH_BLOCK="          ansible_ssh_private_key_file: $VPS_KEY"
         fi
 
+        GRUB_DEVICES=""
+        while true; do
+            read -rp "  GRUB install disk(s) [auto-detect]: " GRUB_INPUT
+            GRUB_INPUT="${GRUB_INPUT//,/ }"
+
+            if [[ -z "$GRUB_INPUT" ]]; then
+                GRUB_DEVICES=""
+                break
+            fi
+
+            read -r -a GRUB_DISKS <<< "$GRUB_INPUT"
+
+            VALID_GRUB_DEVICES=true
+            for disk in "${GRUB_DISKS[@]}"; do
+                if [[ ! "$disk" =~ ^/dev/[A-Za-z0-9._/-]+$ ]]; then
+                    VALID_GRUB_DEVICES=false
+                    break
+                fi
+            done
+
+            if [[ "$VALID_GRUB_DEVICES" == true && ${#GRUB_DISKS[@]} -gt 0 ]]; then
+                GRUB_DEVICES="$(IFS=,; echo "${GRUB_DISKS[*]}")"
+                break
+            fi
+
+            warn "Invalid device path. Use paths like /dev/vda or /dev/sda."
+        done
+
         VPS_NAMES+=("$VPS_NAME")
         VPS_HOSTS+=("$VPS_HOST")
         VPS_USERS+=("$VPS_USER")
         VPS_AUTHS+=("$AUTH_BLOCK")
+        VPS_GRUB_DEVICES+=("$GRUB_DEVICES")
         info "Host '$VPS_NAME' added."
     done
 
@@ -169,6 +200,14 @@ else
             echo "          ansible_user: ${VPS_USERS[$i]}"
             echo "${VPS_AUTHS[$i]}"
             echo "          ansible_python_interpreter: /usr/bin/python3"
+
+            if [[ -n "${VPS_GRUB_DEVICES[$i]}" ]]; then
+                echo "          grub_install_devices:"
+                IFS=, read -r -a GRUB_DISKS <<< "${VPS_GRUB_DEVICES[$i]}"
+                for disk in "${GRUB_DISKS[@]}"; do
+                    echo "            - $disk"
+                done
+            fi
         done
     } > "$HOSTS_YML"
 

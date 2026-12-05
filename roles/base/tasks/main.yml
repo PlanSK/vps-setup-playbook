@@ -21,7 +21,7 @@
 - name: Find physical disks for GRUB
   ansible.builtin.shell: |
     set -o pipefail
-    root_device="$(findmnt -n -o MAJ:MIN -T /)"
+    root_device="$(findmnt --noheadings --raw --output MAJ:MIN --target / | tr -d '[:space:]')"
     [[ -n "$root_device" ]] || exit 1
 
     lsblk --inverse --noheadings --paths --output NAME,TYPE \
